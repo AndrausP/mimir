@@ -101,7 +101,7 @@ SEGREDOS = [
                 r"([\"']?\s*[=:]\s*[\"']?)[^\s\"';,]+"), r"\1\2[removido]"),
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{12,}"), "Bearer [removido]"),
     (re.compile(r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+"), "[removido]"),
-    (re.compile(r"\b(sk|ghp|gho|github_pat|xox[bp]|ATBB|ATATT)[-_][A-Za-z0-9_\-=]{16,}"), "[removido]"),
+    (re.compile(r"\b(?:[A-Za-z0-9]+_)?(sk|ghp|gho|github_pat|xox[bp]|ATBB|ATATT)[-_][A-Za-z0-9_\-=]{16,}"), "[removido]"),
     # codigo solto (recuperacao, licenca): 20+ maiusculas e numeros misturados
     (re.compile(r"\b(?=[A-Z]*\d)(?=(?:\d*[A-Z]){4})(?=(?:[A-Z]*\d){3})[A-Z0-9]{20,}\b"), "[codigo removido]"),
     (re.compile(r"(?i)\b(mongodb(\+srv)?|postgres(ql)?|redis|amqp)://[^\s\"']+"), "[conexao removida]"),

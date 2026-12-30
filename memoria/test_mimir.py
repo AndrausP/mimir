@@ -45,6 +45,7 @@ def test_limpar_tira_segredo_e_conversa_guarda_o_que_foi_colado():
     for pedaco in ("abc123", "zzz999", "abcdefghijklmnop", "u:p@h", "123.456", "fulano@"):
         assert pedaco not in base.limpar(sujo)
     assert base.limpar("codigo AB3DE6GH1JK4MN7PQ2RS5TUV guarda") == "codigo [codigo removido] guarda"
+    assert base.limpar("use servico_sk_Ab12Cd34Ef56Gh78Ij90 aqui") == "use [removido] aqui"
     normal = "commit 14066ca4f0e1d2c3b4a5968778695a4b3c2d1e0f em INOVACAOTECNOLOGICABRASIL"
     assert base.limpar(normal) == normal
     msg = ('<system-reminder>injetado</system-reminder> veja <pasted_content id="1">log do erro'
