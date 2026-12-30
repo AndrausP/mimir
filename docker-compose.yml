@@ -1,0 +1,17 @@
+name: mimir
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: mimir-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_USER: mimir
+      POSTGRES_DB: mimir
+      POSTGRES_PASSWORD_FILE: /run/secrets/senha
+    volumes:
+      - ./db.senha:/run/secrets/senha:ro
+      - dados:/var/lib/postgresql/data
+volumes:
+  dados:

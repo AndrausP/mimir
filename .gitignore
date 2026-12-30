@@ -1,0 +1,11 @@
+db.senha
+trabalho.json
+.pytest_cache/
+memoria/.venv/
+memoria/*.log
+memoria/*.trava
+__pycache__/
+# memoria, documentos, backups e copias antigas ficam so na maquina
+dados/
+arquivo/
+claude/
