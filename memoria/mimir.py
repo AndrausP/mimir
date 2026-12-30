@@ -8,11 +8,13 @@
   mimir.py resumir [--max N]        opcional: resumo semanal por modelo local
   mimir.py despertar                inicio de sessao: sobe Ollama e Docker e atualiza em segundo plano
                                     (hook e o nome antigo, ainda aceito)
+  mimir.py lembrar                  hook de cada mensagem: le o JSON da entrada e devolve o que ajuda
   mimir.py mcp                      servidor MCP (stdio)
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -22,6 +24,7 @@ from pathlib import Path
 
 import base
 import ingest
+import lembrar
 import search
 import servicos
 
@@ -81,6 +84,16 @@ def rotina() -> None:
         trava.unlink(missing_ok=True)
 
 
+def ao_receber_mensagem() -> None:
+    """Erro vai para o log: a mensagem do usuario nunca pode parar por causa da memoria."""
+    try:
+        if saida := lembrar.lembrar(json.loads(sys.stdin.buffer.read().decode("utf-8"))):
+            print(saida)
+    except Exception as erro:  # noqa: BLE001
+        with (MEMORIA / "rotina.log").open("a", encoding="utf-8") as log:
+            log.write(f"--- {datetime.now():%Y-%m-%d %H:%M} lembrar: {type(erro).__name__}: {erro}\n")
+
+
 def servir() -> None:
     from mcp.server.fastmcp import FastMCP
 
@@ -91,7 +104,7 @@ def servir() -> None:
 
     @servidor.tool()
     def buscar(consulta: str, k: int = 5, tipo: str | None = None, desde: str | None = None) -> str:
-        """Procura no projeto atual e no geral. tipo: regra, memoria, resumo, conversa, arquivo ou
+        """Procura no projeto atual, no geral e, fora do trabalho, nos outros projetos pessoais. tipo: regra, memoria, resumo, conversa, arquivo ou
         agente (memorias antigas, so aparecem se pedidas). desde: AAAA-MM-DD."""
         return search.buscar(consulta, pasta, k, tipo, desde)
 
@@ -130,7 +143,7 @@ def servir() -> None:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("acao", choices=["indexar", "buscar", "guardar", "importar-agentes", "status",
-                                    "backup", "resumir", "despertar", "hook", "rotina", "mcp"])
+                                    "backup", "resumir", "despertar", "hook", "rotina", "lembrar", "mcp"])
     p.add_argument("alvo", nargs="?", default="")
     p.add_argument("--max", type=int, default=0)
     p.add_argument("--k", type=int, default=5)
@@ -164,6 +177,8 @@ def main() -> None:
         despertar()
     elif a.acao == "rotina":
         rotina()
+    elif a.acao == "lembrar":
+        ao_receber_mensagem()
     else:
         servir()
 

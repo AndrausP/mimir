@@ -102,6 +102,8 @@ SEGREDOS = [
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{12,}"), "Bearer [removido]"),
     (re.compile(r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+"), "[removido]"),
     (re.compile(r"\b(sk|ghp|gho|github_pat|xox[bp]|ATBB|ATATT)[-_][A-Za-z0-9_\-=]{16,}"), "[removido]"),
+    # codigo solto (recuperacao, licenca): 20+ maiusculas e numeros misturados
+    (re.compile(r"\b(?=[A-Z]*\d)(?=(?:\d*[A-Z]){4})(?=(?:[A-Z]*\d){3})[A-Z0-9]{20,}\b"), "[codigo removido]"),
     (re.compile(r"(?i)\b(mongodb(\+srv)?|postgres(ql)?|redis|amqp)://[^\s\"']+"), "[conexao removida]"),
     (re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b"), "[cpf]"),
     (re.compile(r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b"), "[cnpj]"),
@@ -159,8 +161,8 @@ def ollama(rota: str, corpo: dict, timeout: int = 900) -> dict:
         return json.load(resposta)
 
 
-def vetores(textos: list[str]) -> list[str]:
-    r = ollama("/api/embed", {"model": MODELO, "input": textos})
+def vetores(textos: list[str], timeout: float = 900) -> list[str]:
+    r = ollama("/api/embed", {"model": MODELO, "input": textos}, timeout)
     return ["[" + ",".join(map(str, v)) + "]" for v in r["embeddings"]]
 
 

@@ -8,6 +8,7 @@ os.environ["MIMIR_DB"] = "mimir_teste"
 
 import base  # noqa: E402
 import ingest  # noqa: E402
+import lembrar  # noqa: E402
 import search  # noqa: E402
 
 
@@ -43,6 +44,9 @@ def test_limpar_tira_segredo_e_conversa_guarda_o_que_foi_colado():
             "postgres://u:p@h/db 123.456.789-00 fulano@empresa.com")
     for pedaco in ("abc123", "zzz999", "abcdefghijklmnop", "u:p@h", "123.456", "fulano@"):
         assert pedaco not in base.limpar(sujo)
+    assert base.limpar("codigo AB3DE6GH1JK4MN7PQ2RS5TUV guarda") == "codigo [codigo removido] guarda"
+    normal = "commit 14066ca4f0e1d2c3b4a5968778695a4b3c2d1e0f em INOVACAOTECNOLOGICABRASIL"
+    assert base.limpar(normal) == normal
     msg = ('<system-reminder>injetado</system-reminder> veja <pasted_content id="1">log do erro'
            "</pasted_content> e <div>codigo</div>")
     limpa = base.texto_da_conversa(msg)
@@ -64,6 +68,57 @@ def test_busca_nao_mistura_projetos(con):
     saida = search.buscar("segredo do projeto de teste", ".", k=15)
     assert "zzalvo" in saida and "zzcomum" in saida
     assert "zzoutro" not in saida and "zzpessoal" not in saida
+
+
+def _guardar_em(con, marca, escopo, projeto, texto, tipo="arquivo"):
+    ingest.salvar(con, tipo=tipo, chave=marca, titulo=marca, escopo=escopo,
+                  projeto_id=base.projeto_id(con, escopo, projeto), trechos=[(texto, None)])
+
+
+def test_pessoal_enxerga_outro_projeto_e_trabalho_so_e_avisado(con, monkeypatch):
+    monkeypatch.setattr(base, "projeto_de", lambda cwd: ("aqui", "pessoal"))
+    monkeypatch.setattr(search, "CORTE_DO_AVISO", 0.3)
+    _guardar_em(con, "zzvizinho", "pessoal", "ali", "a fila de pedidos usa rabbitmq")
+    _guardar_em(con, "zzempresa", "trabalho", "sigiloso", "a fila de pedidos usa kafka")
+    ingest.vetorizar(con)
+    saida = search.buscar("qual tecnologia a fila de pedidos usa", ".")
+    assert "rabbitmq" in saida
+    assert "trabalho/sigiloso" in saida and "kafka" not in saida
+
+
+def test_lembrete_entrega_uma_vez_e_ignora_a_propria_conversa(con, monkeypatch):
+    monkeypatch.setattr(lembrar, "CORTE_INICIAL", 0.3)
+    monkeypatch.setattr(lembrar, "CORTE_DEPOIS", 0.3)
+    _guardar_em(con, "decisao", "trabalho", "teste_a", "a fila de pedidos usa rabbitmq")
+    _guardar_em(con, "s1", "trabalho", "teste_a", "conversa aberta sobre a fila de pedidos", "conversa")
+    _guardar_em(con, "zzregra", "geral", None, "regra: fila de pedidos em portugues", "regra")
+    ingest.vetorizar(con)
+    entrada = {"prompt": "qual tecnologia a fila de pedidos usa", "session_id": "s1", "cwd": "."}
+    primeira = lembrar.lembrar(entrada)
+    assert "rabbitmq" in primeira and "conversa aberta" not in primeira and "zzregra" not in primeira
+    assert lembrar.lembrar(entrada) == ""
+    assert "rabbitmq" in lembrar.lembrar({**entrada, "session_id": "s2"})
+
+
+def test_lembrete_respeita_corte_e_mensagem_sem_assunto(con):
+    linha = lambda kind, nota, ident: (1, kind, "geral", None, "t", 1, None, None, f"x{ident}", nota, ident)  # noqa: E731
+    linhas = [linha("regra", .9, 1), linha("memoria", .8, 2), linha("memoria", .5, 3), linha("arquivo", None, 4)]
+    assert [r[10] for r in lembrar.escolher(linhas, .7, set())] == [2]
+    assert lembrar.escolher(linhas, .7, {2}) == []
+    assert len(lembrar.escolher([linhas[1], linhas[1][:10] + (9,)], .7, set())) == 1
+    assert not any(lembrar.vale_buscar(t, True) for t in ("sim", "roda para mim", "/clear agora mesmo isso"))
+    assert lembrar.vale_buscar("qual foi o resultado do eval", True)
+
+
+def test_cabecalho_da_nota_sai_do_lembrete():
+    assert lembrar.sem_cabecalho('---\nname: x\ndescription: "usa fila"\n---\n\ncorpo') == "corpo"
+    assert lembrar.sem_cabecalho('---\nname: x\ndescription: "usa fila"\n---') == "usa fila"
+    assert lembrar.sem_cabecalho("sem nada") == "sem nada"
+
+
+def test_lembrete_avisa_quando_nao_consultou(con, monkeypatch):
+    monkeypatch.setattr(lembrar.servicos, "porta_aberta", lambda *a: False)
+    assert "nao foi consultada" in lembrar.lembrar({"prompt": "qual foi o resultado do eval", "session_id": "s9"})
 
 
 def test_documento_atualiza_por_versao_e_guarda_o_original(con, tmp_path):
